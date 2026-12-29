@@ -87,3 +87,18 @@ Daty (przełom roku, 29 lutego), punkty i „Najpierw to”, listy bez powtórze
 
 ## Etapy
 0. Plan. 1. Aplikacja na zmyślonych danych, bez bazy. 2. Baza i logowanie. 3. GitHub Pages i telefon. 4. Poranny mail: podgląd, test, harmonogram. 5. Odbiór i README.md po polsku (używanie, brak maila, wznowienie bazy, kopia danych, usunięcie wszystkiego).
+
+## Decyzje po Etapie 0
+- Repozytorium prywatne do Etapu 3, potem publiczne (darmowe GitHub Pages tego wymaga).
+- Pracujemy w chmurze. Sekrety właściciel wpisuje na stronie GitHub.
+- Na górze aplikacji ma być ostrzeżenie „Dziś nie wyszedł poranny mail”, liczone z `mail_log` (Etap 4).
+- Skrypt maila robi kilka zapytań do bazy dziennie, bo jeden odczyt może nie wystarczyć, by projekt nie zasnął.
+- Gdy mail wyszedł, a zapis `sent` się nie udał, zapas może wysłać drugi. Wybrano to zamiast ryzyka braku maila.
+
+## Decyzje z Etapu 1
+- Bez Reacta: kilka ekranów dla jednej osoby.
+- Obliczenia są w `src/core` (czyste funkcje, testy w `tests`), ekrany w `src/ui` i `src/main.ts`, zapis za interfejsem `Store`.
+- Zadanie z karty „Najpierw to” nie powtarza się na listach poniżej.
+- Osoba inna niż „Ja” ustawia typ czekam, chyba że typ wybrano ręcznie. Czekam nie może mieć osoby „Ja”.
+- Dni robocze pomijają weekendy i polskie święta.
+- Późniejszy termin przez edycję też wymaga powodu. Termin wcześniejszy nie jest przesunięciem.
