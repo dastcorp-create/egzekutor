@@ -8,11 +8,11 @@
 <meta name="color-scheme" content="light dark">
 </head>
 <body>
-<p id="demo" class="strip">Wersja pokazowa. Zadania są zmyślone, a zmiany zostają tylko w tej przeglądarce. <button type="button" id="reset">Przywróć przykłady</button></p>
+<p id="demo" class="strip" hidden>Wersja pokazowa. Zadania są zmyślone, a zmiany zostają tylko w tej przeglądarce. <button type="button" id="reset">Przywróć przykłady</button></p>
 <p id="offline" class="strip bad" role="status" hidden>Brak internetu. Zmiany się nie zapiszą, ale wpisany tekst nie zginie.</p>
-<header>
+<header id="top" hidden>
   <div class="wrap">
-    <h1>Egzekutor</h1>
+    <div class="bar"><h1>Egzekutor</h1><button type="button" id="logout" hidden>Wyloguj</button></div>
     <dl id="numbers"></dl>
     <form id="capture" novalidate>
       <label for="box">Co wpadło?</label>
@@ -21,7 +21,7 @@
     </form>
   </div>
 </header>
-<nav aria-label="Zakładki"><div class="wrap" id="tabs"></div></nav>
+<nav id="nav" hidden aria-label="Zakładki"><div class="wrap" id="tabs"></div></nav>
 <main class="wrap" id="main" tabindex="-1"></main>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>

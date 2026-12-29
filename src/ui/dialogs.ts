@@ -74,7 +74,7 @@ function dateField(name: string, label: string, value: Day, change: (d: Day) => 
   return field(name, label, input, h('div', { cls: 'picks', role: 'group', 'aria-label': 'Szybki termin' }, buttons, say))
 }
 
-export interface FormState { mode: 'new' | 'edit'; id?: string; draft: Draft; reason: string; typeTouched: boolean; badDate?: string | null; step?: string }
+export interface FormState { mode: 'new' | 'edit'; id: string; draft: Draft; reason: string; typeTouched: boolean; badDate?: string | null; step?: string }
 
 export interface FormHooks {
   people: string[]

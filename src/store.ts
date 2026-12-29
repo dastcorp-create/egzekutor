@@ -1,12 +1,15 @@
 import type { Task } from './core/types'
 
-/** Miejsce zapisu zadań. W Etapie 2 dojdzie wersja z Supabase o tych samych metodach. */
+/** Miejsce zapisu zadań: wersja pokazowa albo Supabase. */
 export interface Store {
   list(): Promise<Task[]>
   save(task: Task): Promise<Task>
 }
 
 export class OfflineError extends Error {}
+export class LoggedOutError extends Error {}
+/** Zadanie zmieniono w międzyczasie na innym urządzeniu. */
+export class ConflictError extends Error {}
 
 /** Podręczna pamięć przeglądarki; działa też, gdy jest zablokowana. */
 export const local = {

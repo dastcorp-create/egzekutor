@@ -33,6 +33,10 @@ label { display: block; font-weight: 600; font-size: 15px; margin-bottom: 4px }
 
 header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-top: 6px solid var(--ink); border-bottom: 1px solid var(--line); padding-block: 8px 10px }
 h1 { font-size: 16px; font-stretch: 112% }
+.bar { display: flex; justify-content: space-between; align-items: center }
+#logout { border: 0; font-size: 14px; padding: 0 0 0 12px; margin-block: -10px; text-decoration: underline; background: none }
+.login { max-width: 420px; margin: 8vh auto 0; border-top: 6px solid var(--ink); padding-top: 16px }
+.login h1 { font-size: 34px; margin-bottom: 20px }
 #numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-block: 4px 8px }
 #numbers div { display: flex; flex-direction: column-reverse }
 #numbers dd { font-size: 28px; font-stretch: 112%; font-variant-numeric: tabular-nums; line-height: 1.05 }
@@ -104,7 +108,7 @@ dialog .solid { padding-inline: 24px }
 
 @media (min-width: 760px) {
   header .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 0 32px; align-items: end }
-  h1 { grid-column: 1 / -1 }
+  .bar { grid-column: 1 / -1 }
   #numbers { margin-bottom: 0 }
   #numbers dd { font-size: 34px }
   nav { position: static; border-top: 0; border-bottom: 1px solid var(--line) }

@@ -1,0 +1,17 @@
+name: Dostęp do bazy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  obcy-nic-nie-widzi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/sprawdz-dostep.mjs
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}

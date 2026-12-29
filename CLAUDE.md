@@ -102,3 +102,11 @@ Daty (przełom roku, 29 lutego), punkty i „Najpierw to”, listy bez powtórze
 - Osoba inna niż „Ja” ustawia typ czekam, chyba że typ wybrano ręcznie. Czekam nie może mieć osoby „Ja”.
 - Dni robocze pomijają weekendy i polskie święta.
 - Późniejszy termin przez edycję też wymaga powodu. Termin wcześniejszy nie jest przesunięciem.
+
+## Decyzje z Etapu 2
+- Schemat i reguły: `supabase/migrations`. Właściciel wkleja plik w SQL Editor. Kolejne zmiany to nowe pliki, istniejących nie edytuj.
+- Baza sama ustawia `due_first` i liczy `moves`; aplikacja nie może tego obejść.
+- Aplikacja nie usuwa wierszy (brak uprawnienia DELETE).
+- Adres bazy i klucz publishable są w GitHub Variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`), nie w kodzie. Bez nich budowana jest wersja pokazowa.
+- Zapis sprawdza `updated_at`, żeby stara karta nie nadpisała zmian z innego urządzenia.
+- `tests/db.test.ts` sprawdza reguły na Postgresie w pamięci, a workflow „Dostęp do bazy” prawdziwą bazę oczami obcej osoby.

@@ -7,12 +7,21 @@ import { byPerson, isOpen, search, todayLists } from './core/lists'
 import { parseLine, splitLines } from './core/parse'
 import { percentText, review, reviewText, topNumbers } from './core/stats'
 import { CATEGORIES, type Task } from './core/types'
-import { DemoStore } from './demo'
-import { OfflineError, local } from './store'
+import type { CloudStore } from './cloud'
+import type { DemoStore } from './demo'
+import { ConflictError, LoggedOutError, OfflineError, local, type Store } from './store'
 import { closeDialog, initDialog, openForm, openMove, openNudge, openText, type FormState } from './ui/dialogs'
 import { $, copy, download, h } from './ui/dom'
 
-const store = new DemoStore()
+// Bez adresu bazy aplikacja działa jako wersja pokazowa.
+const URL_BASE = import.meta.env.VITE_SUPABASE_URL
+const KEY_BASE = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+let demo: DemoStore | null = null
+let cloud: CloudStore | null = null
+if (URL_BASE && KEY_BASE) cloud = new (await import('./cloud')).CloudStore(URL_BASE, KEY_BASE)
+else demo = new (await import('./demo')).DemoStore()
+const store: Store = (cloud ?? demo)!
+
 const TABS = [['dzis', 'Dziś'], ['wszystkie', 'Wszystkie'], ['u-innych', 'U innych'], ['rozliczenie', 'Rozliczenie']] as const
 const KEY_BOX = 'egzekutor-pole'
 const KEY_FORM = 'egzekutor-formularz'
@@ -34,7 +43,13 @@ async function save(task: Task): Promise<string | null> {
     render()
     return null
   } catch (e) {
-    return e instanceof OfflineError ? 'Brak internetu. Nie zapisałem. Spróbuj ponownie, gdy wróci połączenie.' : 'Nie udało się zapisać. Spróbuj ponownie za chwilę.'
+    if (e instanceof OfflineError) return 'Brak internetu. Nie zapisałem. Spróbuj ponownie, gdy wróci połączenie.'
+    if (e instanceof LoggedOutError) return 'Nie zapisałem, bo sesja wygasła. Skopiuj wpisany tekst, odśwież stronę i zaloguj się.'
+    if (e instanceof ConflictError) {
+      await load()
+      return 'Nie zapisałem, bo to zadanie zmieniono na innym urządzeniu. Wczytałem nową wersję. Otwórz zadanie jeszcze raz.'
+    }
+    return 'Nie udało się zapisać. Spróbuj ponownie za chwilę.'
   }
 }
 
@@ -75,7 +90,7 @@ function setBox(text: string) {
 function startLine(line: string, rest: string[], total: number) {
   const p = parseLine(line, today())
   const form: FormState = {
-    mode: 'new', draft: { ...emptyDraft(), title: p.title, due: p.due ?? '' }, reason: '', typeTouched: false, badDate: p.badDate,
+    mode: 'new', id: crypto.randomUUID(), draft: { ...emptyDraft(), title: p.title, due: p.due ?? '' }, reason: '', typeTouched: false, badDate: p.badDate,
     step: total > 1 ? `${total - rest.length} z ${total}` : '',
   }
   showNew({ form, line, rest, total })
@@ -89,7 +104,7 @@ function showNew(p: Pending) {
     changed: () => local.set(KEY_FORM, p),
     async submit(s) {
       const now = new Date()
-      const r = createTask(s.draft, today(now), crypto.randomUUID(), now.toISOString())
+      const r = createTask(s.draft, today(now), s.id, now.toISOString())
       if (!r.ok) return { errors: r.errors }
       const message = await save(r.task)
       if (message) return { message }
@@ -236,6 +251,7 @@ function render() {
 $('capture').addEventListener('submit', (e) => {
   e.preventDefault()
   const lines = splitLines(box.value)
+  if (!ready) { toast('Zadania jeszcze się nie wczytały. Tekst zostaje w polu.'); return }
   if (!lines.length) { toast('Najpierw wpisz, co wpadło.'); box.focus(); return }
   setBox('')
   startLine(lines[0]!, lines.slice(1), lines.length)
@@ -244,20 +260,77 @@ box.addEventListener('input', () => { local.set(KEY_BOX, box.value || null); fit
 box.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $<HTMLFormElement>('capture').requestSubmit() }
 })
-$('reset').addEventListener('click', async () => { store.reset(); tasks = await store.list(); render(); toast('Przykłady przywrócone.') })
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0) })
+window.addEventListener('hashchange', () => { if (ready) { render(); window.scrollTo(0, 0) } })
 const net = () => { $('offline').hidden = navigator.onLine }
 window.addEventListener('online', net)
 window.addEventListener('offline', net)
-// Aplikacja otwarta przez noc ma rano pokazać nowy dzień.
-const newDay = () => { if (today() !== shownDay && !$<HTMLDialogElement>('dialog').open) render() }
-document.addEventListener('visibilitychange', newDay)
-setInterval(newDay, 60_000)
+
+let ready = false
+
+/** Pobiera zadania. Zwraca false, gdy się nie udało. */
+async function load(): Promise<boolean> {
+  try {
+    tasks = await store.list()
+    render()
+    return true
+  } catch (e) {
+    if (e instanceof LoggedOutError) showLogin()
+    return false
+  }
+}
+
+const chrome = (on: boolean) => { for (const id of ['top', 'nav']) $(id).hidden = !on }
+
+function showLogin() {
+  ready = false
+  tasks = []
+  chrome(false)
+  const email = h('input', { id: 'email', type: 'email', autocomplete: 'username', required: true })
+  const password = h('input', { id: 'password', type: 'password', autocomplete: 'current-password', required: true })
+  const error = h('p', { cls: 'error', role: 'alert' })
+  const button = h('button', { type: 'submit', cls: 'solid' }, 'Zaloguj się')
+  $('main').replaceChildren(h('form', { cls: 'login', novalidate: true, onsubmit: async (e: Event) => {
+    e.preventDefault()
+    if (button.disabled) return
+    if (!email.value.trim() || !password.value) { error.textContent = 'Wpisz adres i hasło.'; return }
+    button.disabled = true
+    error.textContent = (await cloud!.login(email.value.trim(), password.value)) ?? ''
+    button.disabled = false
+    if (!error.textContent) await start()
+  } }, h('h1', {}, 'Egzekutor'),
+    h('div', { cls: 'field' }, h('label', { for: 'email' }, 'E-mail'), email),
+    h('div', { cls: 'field' }, h('label', { for: 'password' }, 'Hasło'), password),
+    error, h('div', { cls: 'actions' }, button)))
+}
+
+async function start() {
+  chrome(true)
+  $('logout').hidden = !cloud
+  $('demo').hidden = !demo
+  setBox(local.get<string>(KEY_BOX) ?? '')
+  $('main').replaceChildren(h('p', { cls: 'empty', role: 'status' }, 'Wczytuję zadania.'))
+  if (!(await load())) {
+    if (!$('top').hidden) $('main').replaceChildren(h('p', { cls: 'empty' }, 'Nie udało się wczytać zadań. Sprawdź internet.'), h('button', { type: 'button', onclick: () => void start() }, 'Spróbuj ponownie'))
+    return
+  }
+  ready = true
+  const pending = local.get<Pending>(KEY_FORM)
+  if (pending) showNew(pending)
+}
+
+$('reset').addEventListener('click', () => { demo?.reset(); void load().then(() => toast('Przykłady przywrócone.')) })
+$('logout').addEventListener('click', async () => {
+  await cloud?.logout()
+  local.set(KEY_BOX, null)
+  local.set(KEY_FORM, null)
+  showLogin()
+})
+// Po powrocie do aplikacji pokaż zmiany z innych urządzeń, a po północy nowy dzień.
+const idle = () => ready && !$<HTMLDialogElement>('dialog').open && document.activeElement?.id !== 'query'
+document.addEventListener('visibilitychange', () => { if (!document.hidden && idle()) void load() })
+setInterval(() => { if (today() !== shownDay && idle()) render() }, 60_000)
 
 initDialog()
 net()
-tasks = await store.list()
-render()
-setBox(local.get<string>(KEY_BOX) ?? '')
-const pending = local.get<Pending>(KEY_FORM)
-if (pending) showNew(pending)
+if (cloud && !(await cloud.loggedIn())) showLogin()
+else await start()
