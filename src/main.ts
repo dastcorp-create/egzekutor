@@ -330,6 +330,8 @@ const idle = () => ready && !$<HTMLDialogElement>('dialog').open && document.act
 document.addEventListener('visibilitychange', () => { if (!document.hidden && idle()) void load() })
 setInterval(() => { if (today() !== shownDay && idle()) render() }, 60_000)
 
+if (cloud && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => { /* aplikacja działa też bez tego */ })
+
 initDialog()
 net()
 if (cloud && !(await cloud.loggedIn())) showLogin()

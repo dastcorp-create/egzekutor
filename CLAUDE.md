@@ -110,3 +110,7 @@ Daty (przełom roku, 29 lutego), punkty i „Najpierw to”, listy bez powtórze
 - Adres bazy i klucz publishable są w GitHub Variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`), nie w kodzie. Bez nich budowana jest wersja pokazowa.
 - Zapis sprawdza `updated_at`, żeby stara karta nie nadpisała zmian z innego urządzenia.
 - `tests/db.test.ts` sprawdza reguły na Postgresie w pamięci, a workflow „Dostęp do bazy” prawdziwą bazę oczami obcej osoby.
+
+## Decyzje z Etapu 3
+- Publikacja: `.github/workflows/publikacja.yml` przy każdej zmianie na `main`. Najpierw testy i sprawdzenie bazy oczami obcej osoby, dopiero potem Pages. Bez zmiennych bazy publikacja się nie uda (nie wystawiamy wersji pokazowej).
+- Service worker przechowuje tylko pliki aplikacji, nigdy zadania. Nagłówek CSP pozwala łączyć się wyłącznie z naszą bazą.
