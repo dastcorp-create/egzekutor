@@ -1,6 +1,6 @@
 # Egzekutor: zasady projektu
 
-Osobisty rejestr zadań jednej osoby. Każda sprawa ma termin i osobę, a zaległości przychodzą codziennie rano mailem.
+Osobisty rejestr zadań jednej osoby. Każda sprawa ma termin i osobę, a zaległości przychodzą codziennie rano powiadomieniem w telefonie.
 
 ## Współpraca
 - Właściciel nie jest programistą. Pisz po polsku, prosto; gdy ma coś kliknąć, podaj ścieżkę krok po kroku.
@@ -13,7 +13,7 @@ Osobisty rejestr zadań jednej osoby. Każda sprawa ma termin i osobę, a zaleg�
 ## Architektura
 - TypeScript + Vite, statyczna PWA na GitHub Pages. React tylko z jednozdaniowym uzasadnieniem.
 - Supabase (plan darmowy), logowanie mailem i hasłem.
-- Poranny mail: GitHub Actions + Gmail SMTP z hasłem aplikacji.
+- Poranne powiadomienie: GitHub Actions + Web Push (`src/job`).
 
 ## Bezpieczeństwo (bez wyjątków)
 - Traktuj repozytorium jak publiczne: żadnych prawdziwych zadań, nazwisk, adresów ani kluczy w kodzie, testach, commitach i logach.
@@ -22,12 +22,12 @@ Osobisty rejestr zadań jednej osoby. Każda sprawa ma termin i osobę, a zaleg�
 - Uprawnienia do tabel (GRANT) nadawaj jawnie w migracji; nie licz na domyślne.
 - Po utworzeniu konta właściciela rejestracja nowych użytkowników wyłączona.
 - W przeglądarce tylko klucz publishable. Klucz secret tylko w GitHub Actions. Nie używaj anon ani service_role.
-- Klucz secret omija RLS, więc skrypt maila zawsze filtruje po APP_USER_ID.
+- Klucz secret omija RLS, więc skrypt poranny zawsze filtruje po APP_USER_ID.
 - Sekrety wpisuje właściciel na stronie GitHub lub przez `gh secret set`. Nigdy w rozmowie ani w plikach.
 - `.env` w .gitignore, w repo tylko `.env.example` bez wartości. Przed każdym push sprawdź, czy nie ma sekretów.
-- Wpisy użytkownika wyświetlaj jako zwykły tekst; w mailu HTML zabezpieczaj.
+- Wpisy użytkownika wyświetlaj jako zwykły tekst, także w powiadomieniu.
 - Logi Actions: tylko liczby.
-- Sekrety: SUPABASE_URL, SUPABASE_SECRET_KEY, APP_USER_ID, GMAIL_USER, GMAIL_APP_PASSWORD, MAIL_TO.
+- Sekrety: SUPABASE_SECRET_KEY, APP_USER_ID. Adres bazy jest w zmiennej VITE_SUPABASE_URL.
 
 ## Dane
 Tabela `tasks`:
@@ -63,37 +63,38 @@ Pola obowiązkowe wymuszaj także w bazie. Daty kalendarzowe bez godziny. „Dzi
 - Monit: tekst z szablonu do skopiowania (życzliwe zdanie, potem co, na kiedy, kto). Po skopiowaniu nudges + 1, check_on za 2 dni robocze. Aplikacja nigdy nie pisze do innych.
 - Wygląd: od 360 px, bez przewijania w bok, przyciski min. 44 px, jasny i ciemny motyw, jeden akcent dla „Najpierw to”, obsługa klawiatury, polskie komunikaty. Bez internetu: komunikat, że nie zapisano, tekst nie ginie.
 
-## Poranny mail
-- Odbiorca wyłącznie MAIL_TO. Codziennie 6:23 i zapasowo 7:23, `timezone: "Europe/Warsaw"`.
-- Kolejność: zapis sending, wysyłka, zapis sent. Zapas nic nie robi przy sent; ponawia przy failed lub sending starszym niż 30 min. Dwa maile jednego dnia to błąd.
+## Poranne powiadomienie (zamiast maila, decyzja właściciela)
+- Powiadomienie push na telefon właściciela (iPhone, aplikacja na ekranie głównym). Bez Gmaila.
+- Codziennie 6:23 i zapasowo 7:23, `timezone: "Europe/Warsaw"`.
+- Dziennik to tabela `mail_log`. Kolejność: zapis sending, wysyłka, zapis sent. Zapas nic nie robi przy sent; ponawia przy failed lub sending starszym niż 30 min. Dwa powiadomienia jednego dnia to błąd; ten sam `tag` dodatkowo zastępuje powtórkę.
 - workflow_dispatch: `podglad` (nic nie wysyła) i `test` (dopisek TEST, nie blokuje normalnego).
-- Temat: „Egzekutor: 3 po terminie, 2 na dziś” albo „Egzekutor: czysto na dziś”.
-- Treść (jeden ekran telefonu): Najpierw to (zadanie, krok, termin); Po terminie (do 5, osoba, dni, „i jeszcze X”); Na dziś; Sprawdź dziś u innych wg osób; w poniedziałek wynik 7 dni i %; przycisk „Otwórz Egzekutora”.
-- 3 dni bez nowego zadania: jedno zdanie, że aplikacja nie dostaje nowych spraw.
-- Od 45. dnia bez commita stopka: za ile dni GitHub wyłączy harmonogram (60 dni) i co zrobić.
-- HTML i zwykły tekst, bez AI. Błąd kończy workflow na czerwono.
+- Tytuł: „3 po terminie, 2 na dziś” albo „Czysto na dziś”. Treść: Najpierw (z terminem), Krok, Sprawdź u innych; w poniedziałek wynik 7 dni; 3 dni bez nowych spraw; od 45. dnia bez commita ostrzeżenie o wyłączeniu harmonogramu (60 dni).
+- Zwykły tekst, bez AI. Błąd, w tym brak urządzeń, kończy workflow na czerwono.
+- Klucze podpisu tworzy skrypt i trzyma w `push_keys`; część prywatną czyta tylko klucz secret.
+- Wylogowanie usuwa urządzenie, żeby telefon nie pokazywał treści zadań.
+- Aplikacja od 8:00 ostrzega „Dziś nie wyszło poranne powiadomienie”.
 
 ## Testy (na GitHub przy każdej zmianie)
-Daty (przełom roku, 29 lutego), punkty i „Najpierw to”, listy bez powtórzeń, % w pierwszym terminie, dni robocze, blokada drugiego maila, mail bez zadań i z tytułem `<img src=x onerror=alert(1)>`, reguły dostępu w bazie.
+Daty (przełom roku, 29 lutego), punkty i „Najpierw to”, listy bez powtórzeń, % w pierwszym terminie, dni robocze, blokada drugiego powiadomienia, powiadomienie bez zadań i z tytułem `<img src=x onerror=alert(1)>`, reguły dostępu w bazie.
 
 ## Odbiór
 1. Te same zadania na telefonie i komputerze po zalogowaniu.
 2. „Oferta testowa na jutro” na telefonie w < 20 s, po odświeżeniu widoczna na komputerze.
 3. Brak terminu i data z zeszłego roku: jasny komunikat.
 4. Trzecie przesunięcie pokazuje ostrzeżenie, % się nie poprawia.
-5. Tryb test wysyła mail czytelny na telefonie.
-6. Następnego ranka dokładnie jeden mail.
+5. Tryb test wysyła powiadomienie czytelne na telefonie.
+6. Następnego ranka dokładnie jedno powiadomienie.
 7. Okno prywatne bez logowania: żadnych danych.
 
 ## Etapy
-0. Plan. 1. Aplikacja na zmyślonych danych, bez bazy. 2. Baza i logowanie. 3. GitHub Pages i telefon. 4. Poranny mail: podgląd, test, harmonogram. 5. Odbiór i README.md po polsku (używanie, brak maila, wznowienie bazy, kopia danych, usunięcie wszystkiego).
+0. Plan. 1. Aplikacja na zmyślonych danych, bez bazy. 2. Baza i logowanie. 3. GitHub Pages i telefon. 4. Poranne powiadomienie: podgląd, test, harmonogram. 5. Odbiór i README.md po polsku (używanie, brak powiadomienia, wznowienie bazy, kopia danych, usunięcie wszystkiego).
 
 ## Decyzje po Etapie 0
 - Repozytorium prywatne do Etapu 3, potem publiczne (darmowe GitHub Pages tego wymaga).
 - Pracujemy w chmurze. Sekrety właściciel wpisuje na stronie GitHub.
-- Na górze aplikacji ma być ostrzeżenie „Dziś nie wyszedł poranny mail”, liczone z `mail_log` (Etap 4).
-- Skrypt maila robi kilka zapytań do bazy dziennie, bo jeden odczyt może nie wystarczyć, by projekt nie zasnął.
-- Gdy mail wyszedł, a zapis `sent` się nie udał, zapas może wysłać drugi. Wybrano to zamiast ryzyka braku maila.
+- Na górze aplikacji ma być ostrzeżenie, że poranne powiadomienie nie wyszło, liczone z `mail_log` (Etap 4).
+- Skrypt poranny robi kilka zapytań do bazy dziennie, bo jeden odczyt może nie wystarczyć, by projekt nie zasnął.
+- Gdy powiadomienie wyszło, a zapis `sent` się nie udał, zapas może wysłać drugie. Wybrano to zamiast ryzyka ciszy.
 
 ## Decyzje z Etapu 1
 - Bez Reacta: kilka ekranów dla jednej osoby.

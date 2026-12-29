@@ -10,14 +10,17 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "poranne": "vite build -c vite.job.config.ts --logLevel error && node dist-job/main.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^22.20.8",
+    "@types/web-push": "^3.6.4",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "web-push": "^4.0.0"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.1",

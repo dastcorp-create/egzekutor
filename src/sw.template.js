@@ -14,3 +14,14 @@ self.addEventListener('fetch', (e) => {
   if (r.mode === 'navigate') e.respondWith(fetch(r).catch(() => caches.match('./').then((x) => x ?? Response.error())))
   else e.respondWith(caches.match(r, { ignoreSearch: true }).then((x) => x ?? fetch(r)))
 })
+
+// Poranne powiadomienie. To samo oznaczenie (tag) sprawia, że powtórka zastępuje poprzednie.
+self.addEventListener('push', (e) => {
+  let m = {}
+  try { m = e.data.json() } catch { /* pusta treść */ }
+  e.waitUntil(self.registration.showNotification(m.title || 'Egzekutor', { body: m.body || 'Otwórz i sprawdź dzisiejsze sprawy.', tag: m.tag || 'poranne', icon: 'icon-192.png', lang: 'pl' }))
+})
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((ws) => (ws[0] ? ws[0].focus() : self.clients.openWindow('./'))))
+})

@@ -1,0 +1,31 @@
+name: Poranne powiadomienie
+on:
+  workflow_dispatch:
+    inputs:
+      tryb:
+        description: "podglad: niczego nie wysyła, test: wysyła powiadomienie z dopiskiem TEST"
+        type: choice
+        options: [podglad, test]
+        default: podglad
+permissions:
+  contents: read
+concurrency:
+  group: poranne
+  cancel-in-progress: false
+jobs:
+  powiadomienie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run -s poranne
+        env:
+          TRYB: ${{ inputs.tryb || 'normalny' }}
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          APP_USER_ID: ${{ secrets.APP_USER_ID }}

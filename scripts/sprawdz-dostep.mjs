@@ -16,7 +16,7 @@ const call = (path, init = {}) => fetch(url + path, { ...init, headers: { apikey
 // 42501 = tabela istnieje, ale brak uprawnień. Brak tabeli dałby inny kod, więc nie przejdzie po cichu.
 const denied = async (r) => { const code = (await r.json().catch(() => ({})))?.code; return [code === '42501', `(HTTP ${r.status}, kod ${code ?? 'brak'})`] }
 
-for (const t of ['tasks', 'mail_log']) check(`obcy nie czyta: ${t}`, ...(await denied(await call(`/rest/v1/${t}?select=*&limit=1`))))
+for (const t of ['tasks', 'mail_log', 'push_subs', 'push_keys']) check(`obcy nie czyta: ${t}`, ...(await denied(await call(`/rest/v1/${t}?select=*&limit=1`))))
 check('obcy nie zapisuje: tasks', ...(await denied(await call('/rest/v1/tasks', { method: 'POST', body: JSON.stringify({ title: 'Test dostępu', due: '2099-01-01' }) }))))
 const r = await call('/auth/v1/settings')
 const s = await r.json().catch(() => ({}))

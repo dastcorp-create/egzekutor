@@ -126,3 +126,5 @@ dialog .solid { padding-inline: 24px }
   .first .actions { gap: 6px }
   .first .actions button { font-size: 15px; padding-inline: 10px }
 }
+#push-box { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding-block: 12px }
+#push-box p { flex: 1 1 260px }

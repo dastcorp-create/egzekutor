@@ -12,6 +12,7 @@ import type { DemoStore } from './demo'
 import { ConflictError, LoggedOutError, OfflineError, local, type Store } from './store'
 import { closeDialog, initDialog, openForm, openMove, openNudge, openText, type FormState } from './ui/dialogs'
 import { $, copy, download, h } from './ui/dom'
+import { disablePush, enablePush, pushInfo, type PushInfo } from './ui/push'
 
 // Bez adresu bazy aplikacja działa jako wersja pokazowa.
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL
@@ -161,6 +162,43 @@ function showNudge(t: Task) {
   })
 }
 
+/* ---------- poranne powiadomienie ---------- */
+
+let push: PushInfo | null = null
+
+async function refreshPush() {
+  if (!cloud) return
+  try { push = await pushInfo(cloud) } catch { return }
+  showPush()
+}
+
+function showPush() {
+  // Na komputerze nie przypominam o włączeniu; ustawienie jest w zakładce Rozliczenie.
+  $('missed').hidden = !push?.missed
+  $('push-off').hidden = !(push && (push.state === 'wylaczone' || push.state === 'zablokowane') && matchMedia('(display-mode: standalone)').matches)
+  $('push-box')?.replaceChildren(...pushBox())
+}
+
+async function togglePush() {
+  const on = push?.state !== 'wlaczone'
+  const error = await (on ? enablePush(cloud!) : disablePush(cloud!))
+  await refreshPush()
+  toast(error ?? (on ? 'Poranne powiadomienie włączone.' : 'Poranne powiadomienie wyłączone.'))
+}
+
+function pushBox(): HTMLElement[] {
+  const text = {
+    brak: 'Ta przeglądarka nie obsługuje powiadomień. Na iPhonie działają tylko w aplikacji dodanej do ekranu głównego.',
+    niegotowe: 'Powiadomienia nie są jeszcze skonfigurowane.',
+    zablokowane: 'Telefon blokuje powiadomienia. Włącz je w ustawieniach telefonu: Powiadomienia, Egzekutor.',
+    wylaczone: 'Wyłączone na tym urządzeniu.',
+    wlaczone: 'Włączone na tym urządzeniu. Przychodzi codziennie około 6:23.',
+  }
+  if (!push) return [h('p', {}, 'Sprawdzam ustawienie.')]
+  const can = push.state === 'wylaczone' || push.state === 'wlaczone'
+  return [h('p', {}, text[push.state]), ...(can ? [h('button', { type: 'button', onclick: () => void togglePush() }, push.state === 'wlaczone' ? 'Wyłącz' : 'Włącz')] : [])]
+}
+
 /* ---------- widoki ---------- */
 
 const act = (label: string, t: Task, f: (t: Task) => void, cls?: string) =>
@@ -231,6 +269,7 @@ function viewReview() {
         try { await download(`egzekutor-${today()}.csv`, toCsv(tasks)) } catch { toast('Nie udało się pobrać pliku.') }
       } }, 'Pobierz CSV')),
     section('Zrobione w 7 dni', r.done), section('Wisi po terminie', r.overdue),
+    cloud && h('section', {}, h('h2', {}, 'Poranne powiadomienie'), h('div', { id: 'push-box' }, pushBox())),
   ]
 }
 
@@ -279,7 +318,7 @@ async function load(): Promise<boolean> {
   }
 }
 
-const chrome = (on: boolean) => { for (const id of ['top', 'nav']) $(id).hidden = !on }
+const chrome = (on: boolean) => { for (const id of ['top', 'nav']) $(id).hidden = !on; if (!on) for (const id of ['missed', 'push-off']) $(id).hidden = true }
 
 function showLogin() {
   ready = false
@@ -314,12 +353,17 @@ async function start() {
     return
   }
   ready = true
+  void refreshPush()
   const pending = local.get<Pending>(KEY_FORM)
   if (pending) showNew(pending)
 }
 
 $('reset').addEventListener('click', () => { demo?.reset(); void load().then(() => toast('Przykłady przywrócone.')) })
+$('push-on').addEventListener('click', () => void togglePush())
 $('logout').addEventListener('click', async () => {
+  // Wylogowany telefon nie powinien pokazywać treści zadań.
+  if (push?.state === 'wlaczone') await disablePush(cloud!)
+  push = null
   await cloud?.logout()
   local.set(KEY_BOX, null)
   local.set(KEY_FORM, null)
@@ -327,7 +371,7 @@ $('logout').addEventListener('click', async () => {
 })
 // Po powrocie do aplikacji pokaż zmiany z innych urządzeń, a po północy nowy dzień.
 const idle = () => ready && !$<HTMLDialogElement>('dialog').open && document.activeElement?.id !== 'query'
-document.addEventListener('visibilitychange', () => { if (!document.hidden && idle()) void load() })
+document.addEventListener('visibilitychange', () => { if (!document.hidden && idle()) { void load(); void refreshPush() } })
 setInterval(() => { if (today() !== shownDay && idle()) render() }, 60_000)
 
 if (cloud && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => { /* aplikacja działa też bez tego */ })

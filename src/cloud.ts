@@ -59,6 +59,36 @@ export class CloudStore implements Store {
     return saved
   }
 
+  /* ---------- poranne powiadomienie ---------- */
+
+  async pushKey(): Promise<string | null> {
+    const r = await this.db.from('push_keys').select('public_key').eq('id', 1).maybeSingle()
+    if (r.error) throw await this.problem(r)
+    return r.data?.public_key ?? null
+  }
+
+  async addDevice(s: PushSubscriptionJSON): Promise<void> {
+    const r = await this.db.from('push_subs').insert({ endpoint: s.endpoint, p256dh: s.keys?.p256dh, auth: s.keys?.auth })
+    if (r.error && r.error.code !== '23505') throw await this.problem(r)
+  }
+
+  async removeDevice(endpoint: string): Promise<void> {
+    const r = await this.db.from('push_subs').delete().eq('endpoint', endpoint)
+    if (r.error) throw await this.problem(r)
+  }
+
+  async devices(): Promise<{ endpoint: string; created_at: string }[]> {
+    const r = await this.db.from('push_subs').select('endpoint,created_at').order('created_at')
+    if (r.error) throw await this.problem(r)
+    return r.data
+  }
+
+  async sentOn(day: string): Promise<boolean> {
+    const r = await this.db.from('mail_log').select('state').eq('date', day).maybeSingle()
+    if (r.error) throw await this.problem(r)
+    return r.data?.state === 'sent'
+  }
+
   private async problem(r: { status: number; error: { message: string } | null }): Promise<Error> {
     if (!r.status) return new OfflineError()
     if (r.status === 401 || !(await this.loggedIn())) return new LoggedOutError()

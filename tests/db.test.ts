@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { addDays, today } from '../src/core/dates'
@@ -31,7 +31,8 @@ beforeAll(async () => {
     grant usage on schema auth, public to anon, authenticated, service_role;
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     insert into auth.users values ('${A}'), ('${B}');`)
-  await db.exec(readFileSync(new URL('../supabase/migrations/20261229090000_start.sql', import.meta.url), 'utf8'))
+  const dir = new URL('../supabase/migrations/', import.meta.url)
+  for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), 'utf8'))
   await db.exec(`insert into mail_log values ('${A}', '${NOW}', 'sent', now(), 1)`)
 }, 30_000)
 
@@ -60,6 +61,24 @@ describe('dostęp do danych', () => {
   it('każda tabela ma włączone reguły dostępu', async () => {
     const r = await db.query<{ relname: string }>(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity`)
     expect(r.rows).toEqual([])
+  })
+})
+
+describe('powiadomienia', () => {
+  const sub = (uid: string, n: string) => as('authenticated', uid, `insert into push_subs (endpoint, p256dh, auth) values ('https://push.example/${n}', '${'k'.repeat(87)}', '${'a'.repeat(22)}')`)
+  it('każdy widzi i usuwa tylko swoje urządzenia', async () => {
+    await sub(A, 'a'); await sub(B, 'b')
+    expect(await as('authenticated', A, 'select endpoint from push_subs')).toEqual([{ endpoint: 'https://push.example/a' }])
+    expect(await as('authenticated', A, 'delete from push_subs returning endpoint')).toHaveLength(1)
+    expect(await as('service_role', '', 'select endpoint from push_subs')).toEqual([{ endpoint: 'https://push.example/b' }])
+    await expect(as('anon', '', 'select * from push_subs')).rejects.toThrow('permission denied')
+  })
+  it('część prywatna klucza jest poza zasięgiem aplikacji', async () => {
+    await as('service_role', '', `insert into push_keys (public_key, private_key) values ('jawny', 'tajny')`)
+    expect(await as('authenticated', A, 'select public_key from push_keys')).toEqual([{ public_key: 'jawny' }])
+    await expect(as('authenticated', A, 'select private_key from push_keys')).rejects.toThrow('permission denied')
+    await expect(as('authenticated', A, 'select * from push_keys')).rejects.toThrow('permission denied')
+    await expect(as('anon', '', 'select public_key from push_keys')).rejects.toThrow('permission denied')
   })
 })
 
