@@ -40,3 +40,16 @@ jobs:
     steps:
       - id: strona
         uses: actions/deploy-pages@v5
+      - name: Czy strona się otwiera i bez logowania pokazuje tylko formularz
+        env:
+          ADRES: ${{ steps.strona.outputs.page_url }}
+        run: |
+          for i in 1 2 3 4 5; do
+            google-chrome --headless --no-sandbox --virtual-time-budget=15000 --dump-dom "$ADRES" > strona.html 2>/dev/null || true
+            if grep -q 'Zaloguj się' strona.html && ! grep -q '<h3' strona.html; then
+              curl -sf -o /dev/null "${ADRES}sw.js" && curl -sf -o /dev/null "${ADRES}manifest.webmanifest" && echo "OK: formularz logowania, brak zadań" && exit 0
+            fi
+            sleep 8
+          done
+          echo "::error::Opublikowana strona nie pokazuje formularza logowania."
+          exit 1
