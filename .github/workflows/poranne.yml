@@ -1,5 +1,11 @@
 name: Poranne powiadomienie
 on:
+  schedule:
+    - cron: '23 6 * * *'
+      timezone: "Europe/Warsaw"
+    # Zapas: nic nie robi, gdy pierwsze uruchomienie się udało.
+    - cron: '23 7 * * *'
+      timezone: "Europe/Warsaw"
   workflow_dispatch:
     inputs:
       tryb:
