@@ -6,7 +6,7 @@ Osobisty rejestr zadań jednej osoby. Każda sprawa ma termin i osobę, a zaleg�
 - Właściciel nie jest programistą. Pisz po polsku, prosto; gdy ma coś kliknąć, podaj ścieżkę krok po kroku.
 - Polecenia, testy i poprawki wykonuj sam. Właściciela angażuj tylko do konta, hasła lub decyzji.
 - Pracuj etapami. Po etapie: testy, commit, opis w maks. 5 zdaniach (co działa, jak sprawdzić), potem czekaj na „dalej”.
-- Ustawienia GitHub, Supabase i Gmail sprawdzaj w aktualnej dokumentacji.
+- Ustawienia GitHub, Supabase i powiadomień na iPhonie sprawdzaj w aktualnej dokumentacji.
 - Nie mów, że coś działa, jeśli tego nie uruchomiono. Braki w sprawdzeniu nazwij wprost.
 - Nic spoza zakresu; pomysły do POMYSLY.md. Poza zakresem: AI w aplikacji, czytanie poczty, Outlook, kalendarz, inni użytkownicy, płatne usługi. Gdy coś ma kosztować: stop i pytanie.
 
